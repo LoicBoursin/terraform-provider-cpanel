@@ -10,6 +10,7 @@ import (
 	providerschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
 	resourceschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 
 	"terraform-provider-cpanel/internal/cpanel/cron"
 	"terraform-provider-cpanel/internal/cpanel/ftp"
@@ -20,59 +21,84 @@ import (
 func TestValidateCronField(t *testing.T) {
 	t.Parallel()
 
-	minute := cronFieldValidator{
-		name:      "minute",
-		minimum:   0,
-		maximum:   59,
-		allowList: true,
-		allowStep: true,
+	getField := func(v validator.String) cronFieldValidator {
+		t.Helper()
+		field, ok := v.(cronFieldValidator)
+		if !ok {
+			t.Fatalf("unexpected validator type %T", v)
+		}
+		return field
 	}
-	day := cronFieldValidator{
-		name:      "day",
-		minimum:   1,
-		maximum:   31,
-		allowStep: true,
-	}
-	weekday := cronFieldValidator{
-		name:    "weekday",
-		minimum: 0,
-		maximum: 7,
-	}
-	month := cronFieldValidator{
-		name:      "month",
-		minimum:   1,
-		maximum:   12,
-		allowStep: true,
-	}
+	minute := getField(cronMinuteValidators()[0])
+	hour := getField(cronHourValidators()[0])
+	day := getField(cronDayValidators()[0])
+	weekday := getField(cronWeekdayValidators()[0])
+	month := getField(cronMonthValidators()[0])
 
 	testCases := map[string]struct {
 		field     cronFieldValidator
 		value     string
 		wantError bool
 	}{
-		"minute wildcard":        {field: minute, value: "*"},
-		"minute lower bound":     {field: minute, value: "0"},
-		"minute upper bound":     {field: minute, value: "59"},
-		"minute step":            {field: minute, value: "*/5"},
-		"minute list":            {field: minute, value: "0,30"},
-		"minute above range":     {field: minute, value: "60", wantError: true},
-		"minute zero step":       {field: minute, value: "*/0", wantError: true},
-		"minute duplicate list":  {field: minute, value: "0,0", wantError: true},
-		"minute range syntax":    {field: minute, value: "1-5", wantError: true},
-		"minute with whitespace": {field: minute, value: " 5", wantError: true},
-		"day lower bound":        {field: day, value: "1"},
-		"day upper bound":        {field: day, value: "31"},
-		"day step":               {field: day, value: "*/15"},
-		"day below range":        {field: day, value: "0", wantError: true},
-		"day above range":        {field: day, value: "32", wantError: true},
-		"day list":               {field: day, value: "1,15", wantError: true},
-		"weekday sunday zero":    {field: weekday, value: "0"},
-		"weekday sunday seven":   {field: weekday, value: "7"},
-		"weekday wildcard":       {field: weekday, value: "*"},
-		"weekday above range":    {field: weekday, value: "8", wantError: true},
-		"weekday step":           {field: weekday, value: "*/2", wantError: true},
-		"month step":             {field: month, value: "*/3"},
-		"month list":             {field: month, value: "1,4,7", wantError: true},
+		"minute wildcard":         {field: minute, value: "*"},
+		"minute lower bound":      {field: minute, value: "0"},
+		"minute upper bound":      {field: minute, value: "59"},
+		"minute step":             {field: minute, value: "*/5"},
+		"minute list":             {field: minute, value: "0,30"},
+		"minute above range":      {field: minute, value: "60", wantError: true},
+		"minute zero step":        {field: minute, value: "*/0", wantError: true},
+		"minute duplicate list":   {field: minute, value: "0,0", wantError: true},
+		"minute range":            {field: minute, value: "1-5"},
+		"minute stepped range":    {field: minute, value: "1-59/5"},
+		"minute maximum step":     {field: minute, value: "0-59/59"},
+		"minute mixed list":       {field: minute, value: "0-4/2,1-3/2,59"},
+		"hour peak ranges":        {field: hour, value: "5-10,15-21"},
+		"hour off-peak ranges":    {field: hour, value: "0-4,11-14,22-23"},
+		"hour stepped range":      {field: hour, value: "0-23/2"},
+		"hour single value range": {field: hour, value: "23-23"},
+		"minute end too high":     {field: minute, value: "1-60", wantError: true},
+		"minute start too high":   {field: minute, value: "60-61", wantError: true},
+		"minute reversed range":   {field: minute, value: "5-1", wantError: true},
+		"minute zero range step":  {field: minute, value: "1-5/0", wantError: true},
+		"minute step too large":   {field: minute, value: "1-59/60", wantError: true},
+		"minute missing step":     {field: minute, value: "1-5/", wantError: true},
+		"minute extra slash":      {field: minute, value: "1-5/2/3", wantError: true},
+		"minute step on integer":  {field: minute, value: "1/5", wantError: true},
+		"minute missing start":    {field: minute, value: "-5", wantError: true},
+		"minute missing end":      {field: minute, value: "1-", wantError: true},
+		"minute negative end":     {field: minute, value: "1--5", wantError: true},
+		"minute extra dash":       {field: minute, value: "1-5-7", wantError: true},
+		"minute spaced range":     {field: minute, value: "1- 5", wantError: true},
+		"minute trailing comma":   {field: minute, value: "1-5,", wantError: true},
+		"minute empty entry":      {field: minute, value: "1-5,,7", wantError: true},
+		"minute wildcard in list": {field: minute, value: "1-5,*/2", wantError: true},
+		"minute shared endpoint":  {field: minute, value: "1-5,5-9", wantError: true},
+		"minute repeated value":   {field: minute, value: "1-5/2,03", wantError: true},
+		"minute signed step":      {field: minute, value: "1-5/+1", wantError: true},
+		"minute step overflow":    {field: minute, value: "1-5/99999999999999999999999", wantError: true},
+		"hour end too high":       {field: hour, value: "0-4,11-14,22-24", wantError: true},
+		"hour reversed in list":   {field: hour, value: "5-10,21-15", wantError: true},
+		"hour step too large":     {field: hour, value: "0-23/24", wantError: true},
+		"hour zero range step":    {field: hour, value: "0-23/0", wantError: true},
+		"hour wildcard in list":   {field: hour, value: "*/2,3-4", wantError: true},
+		"day range":               {field: day, value: "1-5", wantError: true},
+		"day stepped range":       {field: day, value: "1-5/2", wantError: true},
+		"month range":             {field: month, value: "1-5", wantError: true},
+		"weekday range":           {field: weekday, value: "1-5", wantError: true},
+		"minute with whitespace":  {field: minute, value: " 5", wantError: true},
+		"day lower bound":         {field: day, value: "1"},
+		"day upper bound":         {field: day, value: "31"},
+		"day step":                {field: day, value: "*/15"},
+		"day below range":         {field: day, value: "0", wantError: true},
+		"day above range":         {field: day, value: "32", wantError: true},
+		"day list":                {field: day, value: "1,15", wantError: true},
+		"weekday sunday zero":     {field: weekday, value: "0"},
+		"weekday sunday seven":    {field: weekday, value: "7"},
+		"weekday wildcard":        {field: weekday, value: "*"},
+		"weekday above range":     {field: weekday, value: "8", wantError: true},
+		"weekday step":            {field: weekday, value: "*/2", wantError: true},
+		"month step":              {field: month, value: "*/3"},
+		"month list":              {field: month, value: "1,4,7", wantError: true},
 	}
 
 	for name, testCase := range testCases {

@@ -30,8 +30,8 @@ data "cpanel_cron_job" "cron" {
 
 - `command` (String) The command to run.
 - `day` (String) The day of the month to run the cron job. Expressions such as */15 are allowed.
-- `hour` (String) The hour of the day to run the cron job. Expressions such as */2 or 0,12 are allowed.
-- `minute` (String) The minute of the hour to run the cron job. Expressions such as */5 or 0,30 are allowed.
+- `hour` (String) Hour of the day (0-23). Use `*`, `*/N`, a number, a range with an optional step (e.g. `0-23/2`), or a comma-separated list of numbers and ranges (e.g. `5-10,15-21`). Steps must be 1-23. List entries must select distinct hours.
+- `minute` (String) Minute of the hour (0-59). Use `*`, `*/N`, a number, a range with an optional step (e.g. `1-59/5`), or a comma-separated list of numbers and ranges. Steps must be 1-59. List entries must select distinct minutes.
 - `month` (String) The month of the year to run the cron job. Expressions such as */3 are allowed.
 - `weekday` (String) The day of the week to run the cron job.
 

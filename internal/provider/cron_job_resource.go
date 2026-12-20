@@ -51,14 +51,14 @@ func (r *cronJobResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"minute": schema.StringAttribute{
 				Required:            true,
-				Description:         "The minute of the hour to run the cron job. Expressions such as */5 or 0,30 are allowed.",
-				MarkdownDescription: "The minute of the hour to run the cron job. Expressions such as */5 or 0,30 are allowed.",
+				Description:         cronMinuteDescription,
+				MarkdownDescription: cronMinuteDescription,
 				Validators:          cronMinuteValidators(),
 			},
 			"hour": schema.StringAttribute{
 				Required:            true,
-				Description:         "The hour of the day to run the cron job. Expressions such as */2 or 0,12 are allowed.",
-				MarkdownDescription: "The hour of the day to run the cron job. Expressions such as */2 or 0,12 are allowed.",
+				Description:         cronHourDescription,
+				MarkdownDescription: cronHourDescription,
 				Validators:          cronHourValidators(),
 			},
 			"day": schema.StringAttribute{
