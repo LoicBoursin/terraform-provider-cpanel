@@ -7,6 +7,10 @@
 - Accept numeric ranges, stepped ranges and lists of ranges in the `minute` and
   `hour` fields of the `cpanel_cron_job` resource and data source.
 
+### Security
+
+- Update Go to 1.26.12, `golang.org/x/net` to v0.64.0 and gRPC to v1.83.1.
+
 ## 1.0.0 - 2026-08-12
 
 ### Breaking changes
