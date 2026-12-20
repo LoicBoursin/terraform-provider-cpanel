@@ -9,6 +9,11 @@ import (
 	"terraform-provider-cpanel/internal/cpanel/cron"
 )
 
+const (
+	cronMinuteDescription = "Minute of the hour (0-59). Use `*`, `*/N`, a number, a range with an optional step (e.g. `1-59/5`), or a comma-separated list of numbers and ranges. Steps must be 1-59. List entries must select distinct minutes."
+	cronHourDescription   = "Hour of the day (0-23). Use `*`, `*/N`, a number, a range with an optional step (e.g. `0-23/2`), or a comma-separated list of numbers and ranges (e.g. `5-10,15-21`). Steps must be 1-23. List entries must select distinct hours."
+)
+
 type CronJobModel struct {
 	LineKey types.String `tfsdk:"linekey"`
 	Weekday types.String `tfsdk:"weekday"`

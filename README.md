@@ -17,7 +17,7 @@ and email routing, through the cPanel API.
 
 ## Status
 
-The current source tree is version `1.0.0` and is tested against o2switch
+The current source tree is version `1.0.1`. The acceptance suite targets o2switch
 cPanel `134.0` build `49`.
 
 The supported versions and API policy are documented in

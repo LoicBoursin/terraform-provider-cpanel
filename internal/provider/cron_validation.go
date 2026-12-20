@@ -11,11 +11,12 @@ import (
 )
 
 type cronFieldValidator struct {
-	name      string
-	minimum   int
-	maximum   int
-	allowList bool
-	allowStep bool
+	name       string
+	minimum    int
+	maximum    int
+	allowList  bool
+	allowRange bool
+	allowStep  bool
 }
 
 func (v cronFieldValidator) Description(_ context.Context) string {
@@ -49,54 +50,69 @@ func validateCronField(value string, field cronFieldValidator) error {
 		return nil
 	}
 
-	if strings.HasPrefix(value, "*/") {
-		if !field.allowStep {
-			return fmt.Errorf("%s; step expressions are not supported", field.acceptedValuesDescription())
-		}
-
-		step, err := parseCronNumber(strings.TrimPrefix(value, "*/"))
-		if err != nil || step < 1 || step > field.maximum {
-			return fmt.Errorf(
-				"%s; step must be between 1 and %d",
-				field.acceptedValuesDescription(),
-				field.maximum,
-			)
-		}
-
-		return nil
+	if rawStep, ok := strings.CutPrefix(value, "*/"); ok {
+		_, err := field.parseStep(rawStep)
+		return err
 	}
 
-	if strings.Contains(value, ",") {
-		if !field.allowList {
-			return fmt.Errorf("%s; lists are not supported", field.acceptedValuesDescription())
-		}
+	if !field.allowList && strings.Contains(value, ",") {
+		return fmt.Errorf("%s; lists are not supported", field.acceptedValuesDescription())
+	}
 
-		parts := strings.Split(value, ",")
-		if len(parts) < 2 {
-			return errors.New(field.acceptedValuesDescription())
+	seen := make(map[int]struct{})
+	for part := range strings.SplitSeq(value, ",") {
+		start, end, step, err := field.parseItem(part)
+		if err != nil {
+			return err
 		}
-
-		seen := make(map[int]struct{}, len(parts))
-		for _, part := range parts {
-			number, err := parseCronNumber(part)
-			if err != nil || number < field.minimum || number > field.maximum {
-				return errors.New(field.acceptedValuesDescription())
-			}
+		for number := start; number <= end; number += step {
 			if _, exists := seen[number]; exists {
 				return fmt.Errorf("%s; list values must be unique", field.acceptedValuesDescription())
 			}
 			seen[number] = struct{}{}
 		}
-
-		return nil
-	}
-
-	number, err := parseCronNumber(value)
-	if err != nil || number < field.minimum || number > field.maximum {
-		return errors.New(field.acceptedValuesDescription())
 	}
 
 	return nil
+}
+
+func (v cronFieldValidator) parseItem(item string) (start, end, step int, err error) {
+	first, rest, isRange := strings.Cut(item, "-")
+	start, err = parseCronNumber(first)
+	if err != nil || start < v.minimum || start > v.maximum {
+		return 0, 0, 0, errors.New(v.acceptedValuesDescription())
+	}
+	if !isRange {
+		return start, start, 1, nil
+	}
+	if !v.allowRange {
+		return 0, 0, 0, errors.New(v.acceptedValuesDescription())
+	}
+
+	last, rawStep, hasStep := strings.Cut(rest, "/")
+	end, err = parseCronNumber(last)
+	if err != nil || end < start || end > v.maximum {
+		return 0, 0, 0, errors.New(v.acceptedValuesDescription())
+	}
+	step = 1
+	if hasStep {
+		step, err = v.parseStep(rawStep)
+	}
+
+	return start, end, step, err
+}
+
+func (v cronFieldValidator) parseStep(value string) (int, error) {
+	if !v.allowStep {
+		return 0, fmt.Errorf("%s; step expressions are not supported", v.acceptedValuesDescription())
+	}
+
+	step, err := parseCronNumber(value)
+	if err != nil || step < 1 || step > v.maximum {
+		return 0, fmt.Errorf("%s; step must be between 1 and %d", v.acceptedValuesDescription(), v.maximum)
+	}
+
+	return step, nil
 }
 
 func parseCronNumber(value string) (int, error) {
@@ -120,8 +136,11 @@ func (v cronFieldValidator) acceptedValuesDescription() string {
 	if v.allowStep {
 		forms = append(forms, `"*/N"`)
 	}
+	if v.allowRange {
+		forms = append(forms, `a range "A-B" or "A-B/N" with A <= B`)
+	}
 	if v.allowList {
-		forms = append(forms, "a comma-separated list of integers")
+		forms = append(forms, "a comma-separated list of integers or ranges")
 	}
 
 	return fmt.Sprintf(
@@ -133,21 +152,23 @@ func (v cronFieldValidator) acceptedValuesDescription() string {
 
 func cronMinuteValidators() []validator.String {
 	return []validator.String{cronFieldValidator{
-		name:      "minute",
-		minimum:   0,
-		maximum:   59,
-		allowList: true,
-		allowStep: true,
+		name:       "minute",
+		minimum:    0,
+		maximum:    59,
+		allowList:  true,
+		allowRange: true,
+		allowStep:  true,
 	}}
 }
 
 func cronHourValidators() []validator.String {
 	return []validator.String{cronFieldValidator{
-		name:      "hour",
-		minimum:   0,
-		maximum:   23,
-		allowList: true,
-		allowStep: true,
+		name:       "hour",
+		minimum:    0,
+		maximum:    23,
+		allowList:  true,
+		allowRange: true,
+		allowStep:  true,
 	}}
 }
 

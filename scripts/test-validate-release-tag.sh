@@ -48,7 +48,8 @@ for tag in \
   fi
 done
 
-GITHUB_REF_NAME=v1.0.0 "${validator}"
+current_version="$(awk '$1 == "##" {print $2; exit}' "${script_directory}/../CHANGELOG.md")"
+GITHUB_REF_NAME="v${current_version}" "${validator}"
 
 if "${validator}" v1.0.1 "${changelog}" >/dev/null 2>&1; then
   printf 'Expected a tag that differs from the changelog to be rejected\n' >&2
