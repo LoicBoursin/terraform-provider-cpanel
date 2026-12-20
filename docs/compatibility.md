@@ -14,7 +14,7 @@ description: |-
 | Terraform provider protocol | `6.0` |
 | Go development toolchain | `1.26.x` |
 | cPanel & WHM | `134.x` |
-| Tested o2switch environment | cPanel `134.0` build `49` |
+| Configured o2switch acceptance environment | cPanel `134.0` build `95` |
 
 The provider supports the two most recent stable Terraform minor releases at
 the time of a provider release. Older Terraform versions may continue to work,
