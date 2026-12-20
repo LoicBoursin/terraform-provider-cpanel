@@ -9,7 +9,7 @@
 
 ### Security
 
-- Update Go to 1.26.12, `golang.org/x/net` to v0.64.0 and gRPC to v1.83.1.
+- Update Go to 1.26.12, `golang.org/x/net` to v0.64.0 and gRPC to v1.83.2.
 
 ## 1.0.0 - 2026-08-12
 
